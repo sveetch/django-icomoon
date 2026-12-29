@@ -46,3 +46,15 @@ template ``icomoon/icon_map.scss`` that will produce a Sass file with icons
 exposed as variables and mixin to include their classes.
 
 Finally the manifest is installed in the same directory than font files.
+
+Icon names
+~~~~~~~~~~
+
+Each icon needs a nonempty name. The font prefix and icon name together must
+form a CSS identifier that can be used without escaping. For example, the
+prefix ``icon-`` makes both ``arrow-left`` and ``3d`` valid. Names such as
+``foo, bar`` or ``foo$bar`` break the generated selectors and Sass variables.
+
+If a name is invalid, ``icomoon_deploy`` stops before replacing any files.
+Open **Generate SVG & more** in IcoMoon, check the name next to the glyph
+and the font prefix, then export a new archive.
