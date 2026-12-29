@@ -3,6 +3,7 @@ TODO:
     * Add a list option to only list defined webfont in settings;
 """
 import os
+import re
 import shutil
 import tempfile
 import zipfile
@@ -13,6 +14,13 @@ from django.template.loader import render_to_string
 
 from ...store import WebfontStore
 from ...utils import IcomoonSettingsError, extend_webfont_settings
+
+
+# Both templates use the prefixed name as an unescaped CSS identifier.
+ICON_CLASS_NAME = re.compile(
+    r"(?:--|-?(?:[a-zA-Z_]|[^\x00-\x7f\s]))"
+    r"(?:[a-zA-Z0-9_-]|[^\x00-\x7f\s])*"
+)
 
 
 class Command(BaseCommand):
@@ -140,6 +148,20 @@ class Command(BaseCommand):
         """
         Extract files to install
         """
+        # Validate before extracting files or replacing an installation.
+        store = WebfontStore(settings.ICOMOON_MANIFEST_FILENAME)
+        icons = store.parse_manifest(zip_archive.open(store.manifest_filename))
+        invalid = [
+            repr(icon['class_name']) for name, icon in icons.items()
+            if not name or not ICON_CLASS_NAME.fullmatch(icon['class_name'])
+        ]
+        if invalid:
+            self._error(
+                "Invalid icon class names: {}. Check the icon names "
+                "and font prefix in IcoMoon.",
+                ", ".join(invalid)
+            )
+
         # Get a temp directory
         tmp_container = tempfile.mkdtemp(prefix='icomoon-tmp')
         self._debug("* Temporary dir for extracted archive: {}", tmp_container)
@@ -149,13 +171,6 @@ class Command(BaseCommand):
         # Then the font files
         for item in font_files:
             zip_archive.extract(item, tmp_container)
-
-        # Get manifest for icon map
-        webfont_store = WebfontStore(settings.ICOMOON_MANIFEST_FILENAME)
-        webfont_store.get(self.webfont_name, {
-            'fontdir_path': tmp_container,
-        })
-        icons = webfont_store.get_manifests()[self.webfont_name]
 
         # Render CSS icon part
         css_content = self.render_css(self.css_templatepath, icons)
